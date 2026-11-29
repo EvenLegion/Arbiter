@@ -2,8 +2,14 @@ import { MeritTypeCode } from '@prisma/client';
 import { z } from 'zod';
 
 import type { ActorContext } from '../_shared/actor';
-import { buildNextMeritBadgeLine, resolveMeritBadgeCopy, type MeritBadgeCopy, type MeritBadgeCopyRoles } from '../merit-rank/meritBadgeMessages';
-import { resolveMeritRankProgress } from '../merit-rank/meritRank';
+import {
+	buildMeritTotalLine,
+	formatMeritBadgeName,
+	resolveMeritBadgeCopy,
+	type MeritBadgeCopyEmojis,
+	type MeritBadgeCopyRoles
+} from '../merit-rank/meritBadgeMessages';
+import { buildMeritProgressLine, buildMeritRankUpDm } from '../merit-rank/meritRankUpDm';
 
 const PLAYER_DISCORD_USER_ID_SCHEMA = z.string().trim().min(1);
 const MANUAL_MERIT_TYPE_CODE_SCHEMA = z.enum(MeritTypeCode);
@@ -49,10 +55,11 @@ export type ManualMeritServiceDeps = {
 	getRecipientTotalMerits: (params: { userDbUserId: string }) => Promise<number>;
 	/** Syncs the recipient's merit badge from the post-commit total. */
 	syncRecipientBadge: (params: { discordUserId: string; totalMerits: number }) => Promise<'ok' | 'failed'>;
-	notifyRankUp: (params: { discordUserId: string; previousTotalMerits: number; currentTotalMerits: number }) => Promise<void>;
 	sendRecipientDm: (params: { discordUserId: string; content: string }) => Promise<boolean>;
 	/** Configured badge roles; the DM's next line names the next badge once both the member's tier and the next tier have a role. */
 	badgeRoles: MeritBadgeCopyRoles;
+	/** Configured badge emojis; a tier without one shows its name alone. */
+	badgeEmojis: MeritBadgeCopyEmojis;
 };
 
 export type AwardManualMeritWorkflowResult =
@@ -287,9 +294,9 @@ async function finalizeManualMeritNotifications({
 		| 'computeAwarderNickname'
 		| 'getRecipientTotalMerits'
 		| 'syncRecipientBadge'
-		| 'notifyRankUp'
 		| 'sendRecipientDm'
 		| 'badgeRoles'
+		| 'badgeEmojis'
 	>;
 	targetMember: ResolvedManualMeritMember;
 	awarderMember: ResolvedManualMeritMember;
@@ -318,11 +325,6 @@ async function finalizeManualMeritNotifications({
 	});
 
 	const previousTotalMerits = Math.max(0, currentTotalMerits - meritAmount);
-	await deps.notifyRankUp({
-		discordUserId: targetMember.discordUserId,
-		previousTotalMerits,
-		currentTotalMerits
-	});
 
 	const dmSent = await deps.sendRecipientDm({
 		discordUserId: targetMember.discordUserId,
@@ -333,7 +335,9 @@ async function finalizeManualMeritNotifications({
 			linkedEventName,
 			reason,
 			awarderNickname: awarderNicknameForDm,
-			badgeRoles: deps.badgeRoles
+			previousTotalMerits,
+			badgeRoles: deps.badgeRoles,
+			badgeEmojis: deps.badgeEmojis
 		})
 	});
 
@@ -356,57 +360,61 @@ async function syncRecipientBadgeWithoutThrowing(
 	}
 }
 
+/**
+ * The one DM a member gets for a manual merit. When the award also earns a new badge (or legacy rank
+ * level), the rank-up message replaces the progress lines, so the member is not pinged twice.
+ */
 function buildManualMeritDmContent({
 	meritTypeName,
 	meritAmount,
+	previousTotalMerits,
 	currentTotalMerits,
 	linkedEventName,
 	reason,
 	awarderNickname,
-	badgeRoles
+	badgeRoles,
+	badgeEmojis
 }: {
 	meritTypeName: string;
 	meritAmount: number;
+	previousTotalMerits: number;
 	currentTotalMerits: number;
 	linkedEventName: string | null;
 	reason: string | null;
 	awarderNickname: string;
 	badgeRoles: MeritBadgeCopyRoles;
+	badgeEmojis: MeritBadgeCopyEmojis;
 }) {
 	const meritChangeLabel = `${formatSignedMeritAmount(meritAmount)} ${Math.abs(meritAmount) === 1 ? 'merit' : 'merits'}`;
-	const dmReasonLine = reason ?? 'Not provided';
-	const dmEventLine = linkedEventName ?? 'None';
+	const awardLines = [
+		`**${awarderNickname}** gave you **${meritTypeName}**`,
+		`Your merits were adjusted by: **${meritChangeLabel}**`,
+		`Reason: ${reason ?? 'Not provided'}`,
+		linkedEventName !== null ? `Related event: ${linkedEventName}` : null
+	];
+
+	const rankUpDm = buildMeritRankUpDm({ previousTotalMerits, currentTotalMerits, badgeRoles, badgeEmojis });
+	if (rankUpDm) {
+		return [...awardLines, '', rankUpDm.content].filter((line): line is string => line !== null).join('\n');
+	}
+
 	const badgeCopy = resolveMeritBadgeCopy({
 		totalMerits: currentTotalMerits,
 		badgeRoles
 	});
 	// Names the badge after any change, including a demerit that drops a section.
-	const currentBadgeLine = badgeCopy ? `Current badge: **${badgeCopy.progress.currentTier?.label ?? 'No badge yet'}**` : null;
-	const nextRankLine = buildNextProgressLine({ currentTotalMerits, badgeCopy });
+	const currentBadgeLine = badgeCopy
+		? `Current badge: ${badgeCopy.progress.currentTier ? formatMeritBadgeName(badgeCopy.progress.currentTier, badgeEmojis) : '**No badge yet**'}`
+		: null;
 
 	return [
-		`**${awarderNickname}** gave you **${meritTypeName}**`,
-		`Your merits were adjusted by: **${meritChangeLabel}**`,
-		`Reason: ${dmReasonLine}`,
-		dmEventLine !== 'None' ? `Related event: ${dmEventLine}` : null,
-		`You have **${currentTotalMerits} merits total**`,
+		...awardLines,
+		buildMeritTotalLine(currentTotalMerits),
 		currentBadgeLine,
-		nextRankLine
+		buildMeritProgressLine({ currentTotalMerits, badgeCopy, badgeEmojis })
 	]
 		.filter((line): line is string => line !== null)
 		.join('\n');
-}
-
-function buildNextProgressLine({ currentTotalMerits, badgeCopy }: { currentTotalMerits: number; badgeCopy: MeritBadgeCopy | null }) {
-	const badgeLine = badgeCopy ? buildNextMeritBadgeLine(badgeCopy) : null;
-	if (badgeLine) {
-		return badgeLine;
-	}
-
-	const rankProgress = resolveMeritRankProgress(currentTotalMerits);
-	return rankProgress.nextLevel
-		? `Next rank level in **${rankProgress.meritsRemainingToNextLevel} merit${rankProgress.meritsRemainingToNextLevel === 1 ? '' : 's'}**`
-		: 'You are at the maximum merit rank level.';
 }
 
 function formatSignedMeritAmount(amount: number) {

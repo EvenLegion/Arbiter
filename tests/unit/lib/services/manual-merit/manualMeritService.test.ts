@@ -1,6 +1,7 @@
 import { MeritTypeCode } from '@prisma/client';
 import { describe, expect, it, vi } from 'vitest';
 
+import { createMeritBadgeEmojiMap } from '../../../../../src/config/meritBadgeEmojis';
 import { createMeritBadgeRoleMap } from '../../../../../src/config/meritBadgeRoles';
 import { awardManualMeritWorkflow } from '../../../../../src/lib/services/manual-merit/manualMeritService';
 
@@ -42,7 +43,9 @@ describe('manualMeritService', () => {
 				'Your merits were adjusted by: **+1 merit**',
 				'Reason: Hosted training',
 				'Related event: Training Op',
-				'You have **12 merits total**',
+				'',
+				"Congratulations, Legionnaire! You've ranked up to **Level 4**!",
+				'You have **12 merits** total',
 				'Next rank level in **6 merits**'
 			].join('\n')
 		});
@@ -102,11 +105,7 @@ describe('manualMeritService', () => {
 			recipientNicknameTooLong: false,
 			recipientBadgeSyncFailed: false
 		});
-		expect(deps.notifyRankUp).toHaveBeenCalledWith({
-			discordUserId: 'target-user',
-			previousTotalMerits: 11,
-			currentTotalMerits: 12
-		});
+		expect(deps.sendRecipientDm).toHaveBeenCalledTimes(1);
 	});
 
 	it.each([
@@ -133,7 +132,6 @@ describe('manualMeritService', () => {
 				recipientBadgeSyncFailed: true
 			})
 		);
-		expect(deps.notifyRankUp).toHaveBeenCalled();
 		expect(deps.sendRecipientDm).toHaveBeenCalled();
 	});
 
@@ -155,7 +153,9 @@ describe('manualMeritService', () => {
 				'**Staff Display** gave you **Commander Merit**',
 				'Your merits were adjusted by: **+1 merit**',
 				'Reason: Not provided',
-				'You have **12 merits total**',
+				'',
+				"Congratulations, Legionnaire! You've ranked up to **Level 4**!",
+				'You have **12 merits** total',
 				'Next rank level in **6 merits**'
 			].join('\n')
 		});
@@ -180,11 +180,77 @@ describe('manualMeritService', () => {
 				'**Staff Display** gave you **Commander Merit**',
 				'Your merits were adjusted by: **+1 merit**',
 				'Reason: Not provided',
-				'You have **12 merits total**',
+				'You have **12 merits** total',
 				'Current badge: **Argentum II**',
-				'Next badge **Argentum III** in **2 merits**'
+				'Next badge: **Argentum III** in **2 merits**'
 			].join('\n')
 		});
+	});
+
+	it('folds the badge DM into the recipient DM when the award earns a new badge, so the member gets one message', async () => {
+		const deps = createDeps();
+		deps.badgeRoles = createMeritBadgeRoleMap(new Map(Array.from({ length: 36 }, (_, index) => [index + 1, `${100000000000000000 + index}`])));
+		deps.badgeEmojis = createMeritBadgeEmojiMap(
+			new Map([
+				[9, '300000000000000009'],
+				[10, '300000000000000010']
+			])
+		);
+		deps.getRecipientTotalMerits.mockResolvedValue(14);
+
+		await awardManualMeritWorkflow(deps, {
+			actor: createActor(),
+			actorMember: buildMember('staff-user'),
+			playerInput: 'target-user',
+			rawMeritTypeCode: MeritTypeCode.COMMANDER_MERIT,
+			reason: null,
+			linkedEventSessionId: null
+		});
+
+		expect(deps.sendRecipientDm).toHaveBeenCalledTimes(1);
+		expect(deps.sendRecipientDm).toHaveBeenCalledWith({
+			discordUserId: 'target-user',
+			content: [
+				'**Staff Display** gave you **Commander Merit**',
+				'Your merits were adjusted by: **+1 merit**',
+				'Reason: Not provided',
+				'',
+				"Congratulations, Legionnaire! You've earned the **Argentum III** merit badge!",
+				'',
+				'Your badge: <:argentum_iii:300000000000000009> **Argentum III**',
+				'Next badge: <:aurum_i:300000000000000010> **Aurum I** in **4 merits**',
+				'',
+				'You have **14 merits** total'
+			].join('\n')
+		});
+	});
+
+	it('shows the current and next badge emojis in the recipient DM without a new badge', async () => {
+		const deps = createDeps();
+		deps.badgeRoles = createMeritBadgeRoleMap(new Map(Array.from({ length: 36 }, (_, index) => [index + 1, `${100000000000000000 + index}`])));
+		deps.badgeEmojis = createMeritBadgeEmojiMap(
+			new Map([
+				[8, '300000000000000008'],
+				[9, '300000000000000009']
+			])
+		);
+
+		await awardManualMeritWorkflow(deps, {
+			actor: createActor(),
+			actorMember: buildMember('staff-user'),
+			playerInput: 'target-user',
+			rawMeritTypeCode: MeritTypeCode.COMMANDER_MERIT,
+			reason: null,
+			linkedEventSessionId: null
+		});
+
+		expect(deps.sendRecipientDm).toHaveBeenCalledWith(
+			expect.objectContaining({
+				content: expect.stringMatching(
+					/You have \*\*12 merits\*\* total\nCurrent badge: <:argentum_ii:300000000000000008> \*\*Argentum II\*\*\nNext badge: <:argentum_iii:300000000000000009> \*\*Argentum III\*\* in \*\*2 merits\*\*$/
+				)
+			})
+		);
 	});
 
 	it('names the lower badge in the recipient DM after a demerit', async () => {
@@ -212,7 +278,7 @@ describe('manualMeritService', () => {
 		expect(deps.sendRecipientDm).toHaveBeenCalledWith(
 			expect.objectContaining({
 				content: expect.stringMatching(
-					/Your merits were adjusted by: \*\*-1 merit\*\*[\s\S]*You have \*\*3 merits total\*\*\nCurrent badge: \*\*Ferrum III\*\*\nNext badge \*\*Aes I\*\* in \*\*1 merit\*\*$/
+					/Your merits were adjusted by: \*\*-1 merit\*\*[\s\S]*You have \*\*3 merits\*\* total\nCurrent badge: \*\*Ferrum III\*\*\nNext badge: \*\*Aes I\*\* in \*\*1 merit\*\*$/
 				)
 			})
 		);
@@ -234,7 +300,7 @@ describe('manualMeritService', () => {
 		expect(deps.sendRecipientDm).toHaveBeenCalledWith(
 			expect.objectContaining({
 				content: expect.stringMatching(
-					/You have \*\*12 merits total\*\*\nCurrent badge: \*\*Argentum II\*\*\nNext rank level in \*\*6 merits\*\*$/
+					/You have \*\*12 merits\*\* total\nCurrent badge: \*\*Argentum II\*\*\nNext rank level in \*\*6 merits\*\*$/
 				)
 			})
 		);
@@ -359,8 +425,8 @@ function createDeps({
 		computeAwarderNickname: vi.fn().mockResolvedValue('Staff Display'),
 		getRecipientTotalMerits: vi.fn().mockResolvedValue(12),
 		syncRecipientBadge: vi.fn().mockResolvedValue('ok'),
-		notifyRankUp: vi.fn().mockResolvedValue(undefined),
 		sendRecipientDm: vi.fn().mockResolvedValue(true),
-		badgeRoles: createMeritBadgeRoleMap(new Map())
+		badgeRoles: createMeritBadgeRoleMap(new Map()),
+		badgeEmojis: createMeritBadgeEmojiMap(new Map())
 	};
 }

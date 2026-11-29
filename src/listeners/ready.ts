@@ -4,6 +4,7 @@ import type { Client } from 'discord.js';
 import { ENV_CONFIG, ENV_DISCORD } from '../config/env';
 import { initializeDivisionCache } from '../integrations/prisma';
 import { createListenerExecutionContext } from '../lib/logging/ingressExecutionContext';
+import { runMeritBadgeEmojiStartupCheck } from '../lib/services/merit-badge/runMeritBadgeEmojiCheck';
 import { runMeritBadgeRoleStartupCheck } from '../lib/services/merit-badge/runMeritBadgeRoleCheck';
 
 @ApplyOptions<Listener.Options>({ event: 'clientReady', once: true })
@@ -27,6 +28,8 @@ export class ReadyListener extends Listener {
 			await initializeDivisionCache();
 			// Reports badge role problems; does nothing while no badge role ID is configured.
 			await runMeritBadgeRoleStartupCheck({ logger });
+			// Warns about bad or unusable badge emoji settings; never throws.
+			runMeritBadgeEmojiStartupCheck({ client, logger });
 
 			logger.info(
 				{

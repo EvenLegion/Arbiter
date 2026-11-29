@@ -1,6 +1,6 @@
 import { type Guild, type GuildMember } from 'discord.js';
 
-import { ENV_MERIT_BADGE_ROLES } from '../../../../config/env/discord';
+import { ENV_MERIT_BADGE_EMOJIS, ENV_MERIT_BADGE_ROLES } from '../../../../config/env/discord';
 import { eventRepository, meritRepository, userRepository } from '../../../../integrations/prisma/repositories';
 import type { ExecutionContext } from '../../../logging/executionContext';
 import { createGuildMemberDirectMessageGateway } from '../../../services/guild-member/guildMemberDirectMessageGateway';
@@ -71,14 +71,14 @@ export function createManualMeritWorkflowDeps({
 			});
 			return result.kind === 'failed' ? ('failed' as const) : ('ok' as const);
 		},
-		notifyRankUp: nicknameEffects.notifyRankUp,
 		sendRecipientDm: ({ discordUserId, content }: { discordUserId: string; content: string }) =>
 			sendDirectMessage({
 				discordUserId,
 				content,
 				logMessage: 'Failed to DM manual merit award to recipient'
 			}),
-		badgeRoles: ENV_MERIT_BADGE_ROLES
+		badgeRoles: ENV_MERIT_BADGE_ROLES,
+		badgeEmojis: ENV_MERIT_BADGE_EMOJIS
 	};
 }
 export { mapMemberToResolvedMember } from './manualMeritMemberResolver';
