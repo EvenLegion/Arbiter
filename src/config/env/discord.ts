@@ -76,10 +76,10 @@ export const ENV_MERIT_BADGE_ROLES = createMeritBadgeRoleMap(meritBadgeRoles.rol
 
 // Optional merit badge emoji IDs: MERIT_BADGE_FERRUM_I_EMOJI_ID … MERIT_BADGE_SUPRA_OMNIA_III_EMOJI_ID.
 // Unset means that tier's badge DM shows the badge name without an emoji. See src/config/meritBadgeEmojis.ts.
+// Emojis only change how messages look, so a bad value never stops startup: the parser drops that tier,
+// and the startup emoji check logs each issue as a warning (src/lib/services/merit-badge/runMeritBadgeEmojiCheck.ts).
 const meritBadgeEmojis = parseMeritBadgeEmojiIds(env);
 
-if (meritBadgeEmojis.issues.length > 0) {
-	throw new Error(`Invalid environment configuration:\n${meritBadgeEmojis.issues.join('\n')}`);
-}
+export const MERIT_BADGE_EMOJI_CONFIG_ISSUES: readonly string[] = Object.freeze([...meritBadgeEmojis.issues]);
 
 export const ENV_MERIT_BADGE_EMOJIS = createMeritBadgeEmojiMap(meritBadgeEmojis.emojiIdsByTier);

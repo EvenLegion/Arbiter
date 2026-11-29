@@ -57,41 +57,55 @@ export function resolveMeritBadgeCopy({ totalMerits, badgeRoles }: { totalMerits
 	};
 }
 
-/**
- * For example "Next badge **Argentum I** in **4 merits**", with no trailing period.
- * Returns null when the next badge has no role yet, so the caller keeps its legacy line.
- */
-export function buildNextMeritBadgeLine({ progress, canPromiseNextTier }: MeritBadgeCopy) {
+/** "<emoji> **Argentum I**", or just "**Argentum I**" when the tier has no emoji. */
+export function formatMeritBadgeName(tier: MeritBadgeTier, badgeEmojis?: MeritBadgeCopyEmojis) {
+	return `${formatEmojiPrefix(tier, badgeEmojis)}**${tier.label}**`;
+}
+
+type NextMeritBadgeStep =
+	| { kind: 'highest' }
+	| { kind: 'next'; tier: MeritBadgeTier; meritsRemaining: number }
+	/** The next badge has no role yet, so copy must not promise it; callers keep their legacy copy. */
+	| { kind: 'unpromised' };
+
+/** The one place that decides what member copy may say about the next badge. */
+function resolveNextMeritBadgeStep({ progress, canPromiseNextTier }: MeritBadgeCopy): NextMeritBadgeStep {
 	if (!progress.nextTier || progress.meritsRemainingToNextTier === null) {
-		return 'You hold the highest merit badge';
+		return { kind: 'highest' };
 	}
 	if (!canPromiseNextTier) {
-		return null;
+		return { kind: 'unpromised' };
 	}
 
-	return `Next badge **${progress.nextTier.label}** in **${formatMeritCount(progress.meritsRemainingToNextTier)}**`;
+	return { kind: 'next', tier: progress.nextTier, meritsRemaining: progress.meritsRemainingToNextTier };
 }
 
 /**
- * The next-badge line for the rank-up DM: "Next badge: <emoji> **Argentum I** in **4 merits**", with the
- * emoji only when that tier has one. At the top badge it is "You hold the highest merit badge."
+ * The next-badge line for member DMs: "Next badge: <emoji> **Argentum I** in **4 merits**", with the emoji
+ * only when that tier has one, or "You hold the highest merit badge" at the top. No trailing period.
  * Returns null when the next badge has no role yet, so the caller keeps its legacy line.
  */
-export function buildRankUpNextBadgeLine({ progress, canPromiseNextTier }: MeritBadgeCopy, badgeEmojis?: MeritBadgeCopyEmojis) {
-	if (!progress.nextTier || progress.meritsRemainingToNextTier === null) {
-		return 'You hold the highest merit badge.';
+export function buildNextMeritBadgeLine(copy: MeritBadgeCopy, badgeEmojis?: MeritBadgeCopyEmojis) {
+	const step = resolveNextMeritBadgeStep(copy);
+	switch (step.kind) {
+		case 'highest':
+			return 'You hold the highest merit badge';
+		case 'unpromised':
+			return null;
+		case 'next':
+			return `Next badge: ${formatMeritBadgeName(step.tier, badgeEmojis)} in **${formatMeritCount(step.meritsRemaining)}**`;
 	}
-	if (!canPromiseNextTier) {
-		return null;
-	}
+}
 
-	const emoji = formatEmojiPrefix(progress.nextTier, badgeEmojis);
-	return `Next badge: ${emoji}**${progress.nextTier.label}** in **${formatMeritCount(progress.meritsRemainingToNextTier)}**`;
+/** "You have **12 merits** total", shared by every member DM that states the total. */
+export function buildMeritTotalLine(totalMerits: number) {
+	return `You have **${totalMerits} merits** total`;
 }
 
 /**
- * The DM a member gets for every new badge (D14): the congratulation, then the badge just earned and the
- * next badge (each with its emoji when configured), then the merit total. `nextLine` is used as given.
+ * The DM block for every new badge (D14): the congratulation, then the next badge, then the merit total.
+ * A "Your badge" line with the emoji sits above the next badge only when the earned tier has an emoji,
+ * so the badge name is not repeated right under the congratulation. `nextLine` is used as given.
  */
 export function buildMeritBadgeEarnedDm({
 	earnedTier,
@@ -104,14 +118,17 @@ export function buildMeritBadgeEarnedDm({
 	nextLine: string;
 	badgeEmojis?: MeritBadgeCopyEmojis;
 }) {
+	const earnedEmoji = resolveEmoji(earnedTier, badgeEmojis);
 	return [
 		`Congratulations, Legionnaire! You've earned the **${earnedTier.label}** merit badge!`,
 		'',
-		`Your badge: ${formatEmojiPrefix(earnedTier, badgeEmojis)}**${earnedTier.label}**`,
+		earnedEmoji ? `Your badge: ${formatMeritBadgeName(earnedTier, badgeEmojis)}` : null,
 		nextLine,
 		'',
-		`You have **${currentTotalMerits} merits** total.`
-	].join('\n');
+		buildMeritTotalLine(currentTotalMerits)
+	]
+		.filter((line): line is string => line !== null)
+		.join('\n');
 }
 
 /**
@@ -122,25 +139,27 @@ export function buildMeritBadgeEarnedDm({
  * "<current emoji> [bar] <next emoji> 43%" over "8 merits to Sapphirus III". A tier without an emoji
  * leaves its slot out, so the line still reads cleanly.
  */
-export function buildMeritBadgeListFields({ progress, canPromiseNextTier }: MeritBadgeCopy, badgeEmojis?: MeritBadgeCopyEmojis) {
+export function buildMeritBadgeListFields(copy: MeritBadgeCopy, badgeEmojis?: MeritBadgeCopyEmojis) {
+	const { progress } = copy;
 	const currentEmoji = resolveEmoji(progress.currentTier, badgeEmojis);
 	const currentValue = progress.currentTier ? `${currentEmoji ? `${currentEmoji} ` : ''}${progress.currentTier.label}` : 'No badge yet';
 
-	if (!progress.nextTier || progress.meritsRemainingToNextTier === null) {
+	const step = resolveNextMeritBadgeStep(copy);
+	if (step.kind === 'highest') {
 		return { currentValue, progressValue: 'Highest badge reached' };
 	}
-	if (!canPromiseNextTier) {
+	if (step.kind === 'unpromised') {
 		return { currentValue, progressValue: null };
 	}
 
-	const nextEmoji = resolveEmoji(progress.nextTier, badgeEmojis);
+	const nextEmoji = resolveEmoji(step.tier, badgeEmojis);
 	const barLine = [currentEmoji, buildMeritRankProgressBar({ progressRatio: progress.progressRatio }), nextEmoji, `${progress.progressPercent}%`]
 		.filter(Boolean)
 		.join(' ');
 
 	return {
 		currentValue,
-		progressValue: [barLine, `${formatMeritCount(progress.meritsRemainingToNextTier)} to ${progress.nextTier.label}`].join('\n')
+		progressValue: [barLine, `${formatMeritCount(step.meritsRemaining)} to ${step.tier.label}`].join('\n')
 	};
 }
 

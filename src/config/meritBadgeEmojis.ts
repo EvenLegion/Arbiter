@@ -35,7 +35,8 @@ export type ParsedMeritBadgeEmojiIds = {
  * Reads the badge emoji IDs from an environment source.
  *
  * Reports, without throwing: a value that is not a Discord ID, an ID shared by two tiers, and a set
- * `MERIT_BADGE_*_EMOJI_ID` variable that names no tier.
+ * `MERIT_BADGE_*_EMOJI_ID` variable that names no tier. A tier with a bad value is left out, so it shows
+ * its badge name alone.
  */
 export function parseMeritBadgeEmojiIds(source: Readonly<Record<string, string | undefined>>): ParsedMeritBadgeEmojiIds {
 	const issues: string[] = [];
@@ -75,21 +76,28 @@ export function parseMeritBadgeEmojiIds(source: Readonly<Record<string, string |
 	return { emojiIdsByTier, issues };
 }
 
+export type ConfiguredMeritBadgeEmoji = Readonly<{ tier: number; label: string; envName: string; emojiId: string }>;
+
 export type MeritBadgeEmojiMap = Readonly<{
 	/** The emoji mention for a tier, for example `<:ferrum_i:123…>`, or null when the tier has none. */
 	byTier: (tier: number) => string | null;
+	/** Every tier with an emoji, in ladder order, for the startup check. */
+	configuredEmojis: readonly ConfiguredMeritBadgeEmoji[];
 }>;
 
 export function createMeritBadgeEmojiMap(emojiIdsByTier: ReadonlyMap<number, string>): MeritBadgeEmojiMap {
 	const mentionByTier = new Map<number, string>();
+	const configuredEmojis: ConfiguredMeritBadgeEmoji[] = [];
 	for (const tier of MERIT_BADGE_TIERS) {
 		const emojiId = emojiIdsByTier.get(tier.tier);
 		if (emojiId) {
 			mentionByTier.set(tier.tier, `<:${getMeritBadgeEmojiName(tier)}:${emojiId}>`);
+			configuredEmojis.push(Object.freeze({ tier: tier.tier, label: tier.label, envName: getMeritBadgeEmojiEnvName(tier), emojiId }));
 		}
 	}
 
 	return Object.freeze({
-		byTier: (tier: number) => mentionByTier.get(tier) ?? null
+		byTier: (tier: number) => mentionByTier.get(tier) ?? null,
+		configuredEmojis: Object.freeze(configuredEmojis)
 	});
 }

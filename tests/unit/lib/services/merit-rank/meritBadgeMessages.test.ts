@@ -6,7 +6,6 @@ import {
 	buildMeritBadgeEarnedDm,
 	buildMeritBadgeListFields,
 	buildNextMeritBadgeLine,
-	buildRankUpNextBadgeLine,
 	hasEveryMeritBadgeRole,
 	resolveMeritBadgeCopy
 } from '../../../../../src/lib/services/merit-rank/meritBadgeMessages';
@@ -19,7 +18,7 @@ describe('meritBadgeMessages', () => {
 		const copy = resolveMeritBadgeCopy({ totalMerits: 12, badgeRoles: ALL_ROLES });
 
 		expect(copy?.progress.currentTier?.label).toBe('Argentum II');
-		expect(buildNextMeritBadgeLine(copy!)).toBe('Next badge **Argentum III** in **2 merits**');
+		expect(buildNextMeritBadgeLine(copy!)).toBe('Next badge: **Argentum III** in **2 merits**');
 		expect(buildMeritBadgeListFields(copy!)).toEqual({
 			currentValue: 'Argentum II',
 			progressValue: ['[====--------] 33%', '2 merits to Argentum III'].join('\n')
@@ -36,14 +35,12 @@ describe('meritBadgeMessages', () => {
 		);
 
 		expect(copy.progress.currentTier?.label).toBe('Sapphirus II');
-		expect(buildRankUpNextBadgeLine(copy, badgeEmojis)).toBe(
-			'Next badge: <:sapphirus_iii:300000000000000018> **Sapphirus III** in **11 merits**'
-		);
+		expect(buildNextMeritBadgeLine(copy, badgeEmojis)).toBe('Next badge: <:sapphirus_iii:300000000000000018> **Sapphirus III** in **11 merits**');
 		expect(
 			buildMeritBadgeEarnedDm({
 				earnedTier: copy.progress.currentTier!,
 				currentTotalMerits: 75,
-				nextLine: buildRankUpNextBadgeLine(copy, badgeEmojis)!,
+				nextLine: buildNextMeritBadgeLine(copy, badgeEmojis)!,
 				badgeEmojis
 			})
 		).toBe(
@@ -53,7 +50,7 @@ describe('meritBadgeMessages', () => {
 				'Your badge: <:sapphirus_ii:300000000000000017> **Sapphirus II**',
 				'Next badge: <:sapphirus_iii:300000000000000018> **Sapphirus III** in **11 merits**',
 				'',
-				'You have **75 merits** total.'
+				'You have **75 merits** total'
 			].join('\n')
 		);
 	});
@@ -92,12 +89,12 @@ describe('meritBadgeMessages', () => {
 		const copy = resolveMeritBadgeCopy({ totalMerits: 75, badgeRoles: ALL_ROLES })!;
 		const earnedOnly = createMeritBadgeEmojiMap(new Map([[17, '300000000000000017']]));
 
-		expect(buildRankUpNextBadgeLine(copy, earnedOnly)).toBe('Next badge: **Sapphirus III** in **11 merits**');
+		expect(buildNextMeritBadgeLine(copy, earnedOnly)).toBe('Next badge: **Sapphirus III** in **11 merits**');
 		expect(
 			buildMeritBadgeEarnedDm({
 				earnedTier: copy.progress.currentTier!,
 				currentTotalMerits: 75,
-				nextLine: buildRankUpNextBadgeLine(copy, earnedOnly)!,
+				nextLine: buildNextMeritBadgeLine(copy, earnedOnly)!,
 				badgeEmojis: earnedOnly
 			})
 		).toContain('Your badge: <:sapphirus_ii:300000000000000017> **Sapphirus II**\nNext badge: **Sapphirus III** in **11 merits**');
@@ -138,22 +135,21 @@ describe('meritBadgeMessages', () => {
 	it('says the member holds the highest badge at Supra Omnia III', () => {
 		const copy = resolveMeritBadgeCopy({ totalMerits: 2_400, badgeRoles: ALL_ROLES });
 
-		expect(buildRankUpNextBadgeLine(copy!)).toBe('You hold the highest merit badge.');
+		expect(buildNextMeritBadgeLine(copy!)).toBe('You hold the highest merit badge');
 		expect(buildMeritBadgeListFields(copy!).progressValue).toBe('Highest badge reached');
 		expect(
 			buildMeritBadgeEarnedDm({
 				earnedTier: copy!.progress.currentTier!,
 				currentTotalMerits: 2_400,
-				nextLine: buildRankUpNextBadgeLine(copy!)!
+				nextLine: buildNextMeritBadgeLine(copy!)!
 			})
 		).toBe(
 			[
 				"Congratulations, Legionnaire! You've earned the **Supra Omnia III** merit badge!",
 				'',
-				'Your badge: **Supra Omnia III**',
-				'You hold the highest merit badge.',
+				'You hold the highest merit badge',
 				'',
-				'You have **2400 merits** total.'
+				'You have **2400 merits** total'
 			].join('\n')
 		);
 	});

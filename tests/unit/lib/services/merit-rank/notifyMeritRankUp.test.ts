@@ -17,10 +17,9 @@ describe('notifyMeritRankUp', () => {
 			[
 				"Congratulations, Legionnaire! You've earned the **Argentum II** merit badge!",
 				'',
-				'Your badge: **Argentum II**',
 				'Next badge: **Argentum III** in **2 merits**',
 				'',
-				'You have **12 merits** total.'
+				'You have **12 merits** total'
 			].join('\n')
 		);
 	});
@@ -43,7 +42,7 @@ describe('notifyMeritRankUp', () => {
 				'Your badge: <:argentum_ii:300000000000000008> **Argentum II**',
 				'Next badge: <:argentum_iii:300000000000000009> **Argentum III** in **2 merits**',
 				'',
-				'You have **12 merits** total.'
+				'You have **12 merits** total'
 			].join('\n')
 		);
 	});
@@ -58,10 +57,9 @@ describe('notifyMeritRankUp', () => {
 			[
 				"Congratulations, Legionnaire! You've earned the **Argentum II** merit badge!",
 				'',
-				'Your badge: **Argentum II**',
-				'Next rank level in **6 merits**.',
+				'Next rank level in **6 merits**',
 				'',
-				'You have **12 merits** total.'
+				'You have **12 merits** total'
 			].join('\n')
 		);
 	});
@@ -91,8 +89,8 @@ describe('notifyMeritRankUp', () => {
 		expect(member.user.send).toHaveBeenCalledWith(
 			[
 				"Congratulations, Legionnaire! You've ranked up to **Level 4**!",
-				'You have **12 merits** total.',
-				'Next rank level in **6 merits**.'
+				'You have **12 merits** total',
+				'Next rank level in **6 merits**'
 			].join('\n')
 		);
 	});
