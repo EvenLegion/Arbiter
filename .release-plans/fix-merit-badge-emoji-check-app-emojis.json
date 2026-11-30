@@ -1,0 +1,27 @@
+{
+	"schemaVersion": 2,
+	"branch": "fix/merit-badge-emoji-check-app-emojis",
+	"baseRef": "origin/dev",
+	"mergeBase": "7a2b60534db22512fb65a937fbd39a5b489f9b34",
+	"headRef": "60fb70fbf8a2c724549c4123eb1e33bea75defc7",
+	"generatedAt": "2026-11-30T01:38:58.902Z",
+	"bump": "patch",
+	"targetVersion": "3.8.1",
+	"contributionSummary": "The startup badge emoji check now also counts Arbiter's own application emojis, so emojis uploaded to the Arbiter application no longer log false emoji-not-found warnings. Setup docs now recommend application emojis.",
+	"publicNote": {
+		"mode": "internal"
+	},
+	"commits": [
+		{
+			"sha": "60fb70fbf8a2c724549c4123eb1e33bea75defc7",
+			"subject": "fix(merit): count Arbiter's own application emojis in the badge emoji check",
+			"committedAt": "2026-11-29T15:38:45-10:00",
+			"committedAtMs": 1796002725000,
+			"type": "fix",
+			"scope": "merit",
+			"description": "count Arbiter's own application emojis in the badge emoji check",
+			"breaking": false,
+			"section": "Fixes"
+		}
+	]
+}
