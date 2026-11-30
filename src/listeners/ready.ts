@@ -29,7 +29,7 @@ export class ReadyListener extends Listener {
 			// Reports badge role problems; does nothing while no badge role ID is configured.
 			await runMeritBadgeRoleStartupCheck({ logger });
 			// Warns about bad or unusable badge emoji settings; never throws.
-			runMeritBadgeEmojiStartupCheck({ client, logger });
+			await runMeritBadgeEmojiStartupCheck({ client, logger });
 
 			logger.info(
 				{

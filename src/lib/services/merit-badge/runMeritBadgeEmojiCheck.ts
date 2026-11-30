@@ -12,8 +12,8 @@ export type MeritBadgeEmojiIssue = Readonly<
 
 /**
  * Finds badge emoji problems. Bad settings were already dropped by the parser; a configured emoji
- * Arbiter cannot see (deleted, or in a server Arbiter is not in) renders as raw `:name:` text, and an
- * animated one renders as a broken static mention.
+ * Arbiter cannot see (deleted, in a server Arbiter is not in, or owned by another application) renders
+ * as raw `:name:` text, and an animated one renders as a broken static mention.
  */
 export function checkMeritBadgeEmojis({
 	configIssues,
@@ -38,27 +38,34 @@ export function checkMeritBadgeEmojis({
 	return issues;
 }
 
-/** Startup entry point: logs each badge emoji issue as a warning. Never throws. */
-export function runMeritBadgeEmojiStartupCheck({
+/**
+ * Startup entry point: logs each badge emoji issue as a warning. Never throws.
+ *
+ * An emoji counts as found when it is in a server Arbiter is in or is one of Arbiter's own application
+ * emojis (uploaded on the application's Emojis page in the Discord Developer Portal). Arbiter can use both
+ * kinds in DMs and in `/merit list`.
+ */
+export async function runMeritBadgeEmojiStartupCheck({
 	client,
 	logger,
 	configIssues = MERIT_BADGE_EMOJI_CONFIG_ISSUES,
 	configuredEmojis = ENV_MERIT_BADGE_EMOJIS.configuredEmojis
 }: {
-	client: Pick<Client, 'emojis'>;
+	client: Pick<Client, 'emojis' | 'application'>;
 	logger: ContextLogger;
 	configIssues?: readonly string[];
 	configuredEmojis?: readonly ConfiguredMeritBadgeEmoji[];
-}): MeritBadgeEmojiIssue[] {
+}): Promise<MeritBadgeEmojiIssue[]> {
 	if (configIssues.length === 0 && configuredEmojis.length === 0) {
 		return [];
 	}
 
 	try {
+		const applicationEmojis = configuredEmojis.length > 0 && client.application ? await client.application.emojis.fetch() : null;
 		const issues = checkMeritBadgeEmojis({
 			configIssues,
 			configuredEmojis,
-			findEmoji: (emojiId) => client.emojis.cache.get(emojiId) ?? null
+			findEmoji: (emojiId) => client.emojis.cache.get(emojiId) ?? applicationEmojis?.get(emojiId) ?? null
 		});
 
 		for (const issue of issues) {

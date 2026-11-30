@@ -5,8 +5,8 @@ import { MERIT_BADGE_TIERS, type MeritBadgeTier } from '@arbiter/domain';
  *
  * Each badge tier can have one custom Discord emoji, set through one optional environment variable per
  * tier, for example `MERIT_BADGE_ADAMAS_I_EMOJI_ID`. An unset or empty variable means that tier has no
- * emoji, and member copy shows the badge name alone. The emoji must live in a server Arbiter is in.
- * Arbiter never uploads, edits or deletes emojis. Emojis are assumed to be static (not animated).
+ * emoji, and member copy shows the badge name alone. The emoji must be one of Arbiter's own application
+ * emojis (recommended) or live in a server Arbiter is in. Arbiter never uploads, edits or deletes emojis. Emojis are assumed to be static (not animated).
  */
 
 const DISCORD_SNOWFLAKE_PATTERN = /^\d{17,20}$/;
