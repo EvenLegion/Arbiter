@@ -1,7 +1,6 @@
 import type { Guild, GuildMember } from 'discord.js';
 
 import type { ExecutionContext } from '../../../logging/executionContext';
-import { notifyMeritRankUp } from '../../../services/merit-rank/notifyMeritRankUp';
 import { createGuildNicknameWorkflow } from '../../../services/nickname/guildNicknameWorkflow';
 
 export function createManualMeritNicknameEffects({
@@ -80,27 +79,6 @@ export function createManualMeritNicknameEffects({
 				'Failed to build awarder nickname for manual merit DM'
 			);
 			return null;
-		},
-		notifyRankUp: async ({
-			discordUserId,
-			previousTotalMerits,
-			currentTotalMerits
-		}: {
-			discordUserId: string;
-			previousTotalMerits: number;
-			currentTotalMerits: number;
-		}) => {
-			const member = await resolveMember(discordUserId);
-			if (!member) {
-				return;
-			}
-
-			await notifyMeritRankUp({
-				member,
-				previousTotalMerits,
-				currentTotalMerits,
-				logger
-			});
 		}
 	};
 }
