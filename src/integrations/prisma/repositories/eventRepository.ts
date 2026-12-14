@@ -1,5 +1,6 @@
 import type { EventSessionState, Prisma } from '@prisma/client';
 
+import { addEventSessionHost } from '../event/session/addEventSessionHost';
 import { createDraftEventSession } from '../event/session/createDraftEventSession';
 import { deleteManyEventSessionChannels } from '../event/session/deleteManyEventSessionChannels';
 import { findManyEventSessionMessages } from '../event/session/findManyEventSessionMessages';
@@ -43,6 +44,7 @@ export const eventRepository = {
 	markEventPingSent,
 	updateSessionState: updateEventSessionState,
 	upsertSessionChannel: upsertEventSessionChannel,
+	addSessionHost: addEventSessionHost,
 	upsertSessionMessageRef: upsertEventSessionMessageRef,
 	deleteSessionChannels: deleteManyEventSessionChannels
 };

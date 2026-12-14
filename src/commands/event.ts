@@ -4,6 +4,7 @@ import { Subcommand } from '@sapphire/plugin-subcommands';
 import { ENV_DISCORD } from '../config/env';
 import { EXPECTED_EVENT_DURATION_CHOICES } from '../lib/constants';
 import { handleEventAutocomplete } from '../lib/features/event-merit/session/autocomplete/eventAutocompleteProvider';
+import { handleEventAddHost } from '../lib/features/event-merit/session/add-host/handleEventAddHost';
 import { handleEventAddVc } from '../lib/features/event-merit/session/add-vc/handleEventAddVc';
 import { handleEventStart } from '../lib/features/event-merit/session/draft/handleEventStart';
 import { createCommandExecutionContext } from '../lib/logging/commandExecutionContext';
@@ -19,6 +20,10 @@ import { createCommandExecutionContext } from '../lib/logging/commandExecutionCo
 		{
 			name: 'add_vc',
 			chatInputRun: 'chatInputAddVc'
+		},
+		{
+			name: 'add_host',
+			chatInputRun: 'chatInputAddHost'
 		}
 	]
 })
@@ -78,6 +83,24 @@ export class EventCommand extends Subcommand {
 									.setMinLength(1)
 									.setMaxLength(100)
 							)
+					)
+					.addSubcommand((subcommand) =>
+						subcommand
+							.setName('add_host')
+							.setDescription('Add an additional host to a draft or active event. Every host earns the host merit.')
+							.addStringOption((option) =>
+								option
+									.setName('event_selection')
+									.setDescription('Select a draft or active event.')
+									.setRequired(true)
+									.setAutocomplete(true)
+							)
+							.addUserOption((option) =>
+								option
+									.setName('host')
+									.setDescription('Staff, Lancerius, Centurion, or Optio member to add as a host.')
+									.setRequired(true)
+							)
 					),
 			{
 				guildIds: [ENV_DISCORD.DISCORD_GUILD_ID]
@@ -104,6 +127,18 @@ export class EventCommand extends Subcommand {
 		});
 
 		return handleEventAddVc({
+			interaction,
+			context
+		});
+	}
+
+	public async chatInputAddHost(interaction: Subcommand.ChatInputCommandInteraction) {
+		const context = createCommandExecutionContext({
+			interaction,
+			flow: 'event.addHost'
+		});
+
+		return handleEventAddHost({
 			interaction,
 			context
 		});

@@ -8,6 +8,9 @@ export type { CreateEventDraftResult } from './createEventDraft';
 export { addTrackedChannel } from './addTrackedChannel';
 export type { AddTrackedChannelResult } from './addTrackedChannel';
 
+export { EVENT_HOST_SECURITY_FLAG_THRESHOLD, addEventHost, isEligibleEventHost } from './addEventHost';
+export type { AddEventHostResult, EventHostEligibility, EventHostTarget } from './addEventHost';
+
 export { activateDraftEvent, cancelDraftEvent, endActiveEvent } from './transitionEventSession';
 export type { TransitionEventSessionResult } from './transitionEventSession';
 

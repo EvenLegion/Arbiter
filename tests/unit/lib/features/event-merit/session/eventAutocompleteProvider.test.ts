@@ -90,6 +90,34 @@ describe('eventAutocompleteProvider', () => {
 		]);
 	});
 
+	it.each(['add_vc', 'add_host'])('routes event selection autocomplete for %s through the event session builder', async (subcommandName) => {
+		mocks.buildEventSessionAutocompleteChoices.mockResolvedValue([
+			{
+				name: 'Weekly Op',
+				value: '55'
+			}
+		]);
+		const interaction = createInteraction({
+			subcommandName,
+			focusedName: 'event_selection',
+			focusedValue: 'week'
+		});
+
+		await handleEventAutocomplete({
+			interaction
+		});
+
+		expect(mocks.buildEventSessionAutocompleteChoices).toHaveBeenCalledWith({
+			query: 'week'
+		});
+		expect(interaction.respond).toHaveBeenCalledWith([
+			{
+				name: 'Weekly Op',
+				value: '55'
+			}
+		]);
+	});
+
 	it('returns an empty autocomplete response for unsupported option branches', async () => {
 		const interaction = createInteraction({
 			subcommandName: 'start',

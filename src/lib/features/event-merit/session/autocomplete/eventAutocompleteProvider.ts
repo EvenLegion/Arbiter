@@ -60,6 +60,17 @@ const EVENT_AUTOCOMPLETE_ROUTES: readonly AutocompleteRoute[] = [
 				query
 			})
 	}),
+	createQueryAutocompleteRoute({
+		match: {
+			subcommandName: 'add_host',
+			focusedOptionName: 'event_selection'
+		},
+		choiceLogMessage: 'Failed to respond to event session autocomplete',
+		loadChoices: ({ query }) =>
+			buildEventSessionAutocompleteChoices({
+				query
+			})
+	}),
 	createGuildScopedAutocompleteRoute({
 		match: {
 			subcommandName: 'add_vc',
