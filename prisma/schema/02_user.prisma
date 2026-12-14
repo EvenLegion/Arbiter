@@ -17,6 +17,8 @@ model User {
   hostedEventSessions       Event[]         @relation("EventSessionHostUser")
   finalizedEventSessions    Event[]         @relation("EventSessionFinalizedByUser")
   addedEventSessionChannels EventChannel[]  @relation("EventSessionChannelAddedByUser")
+  additionalEventHosts      EventHost[]      @relation("EventHostUser")
+  addedEventHosts           EventHost[]      @relation("EventHostAddedByUser")
   eventParticipantStats     EventParticipantStat[] @relation("EventParticipantStatUser")
   targetEventDecisions      EventReviewDecision[]  @relation("EventReviewDecisionTargetUser")
 

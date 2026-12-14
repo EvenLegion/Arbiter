@@ -64,7 +64,8 @@ export async function finalizeEventReviewTransaction({
 				hostUserId: eventSession.hostUserId,
 				hostDiscordUserId: eventSession.hostUser.discordUserId,
 				hostMeritTypeId: centurionHostMeritType.id,
-				hostMeritAmount: centurionHostMeritType.meritAmount
+				hostMeritAmount: centurionHostMeritType.meritAmount,
+				additionalHosts: eventSession.hosts.map((host) => ({ userId: host.userId, discordUserId: host.user.discordUserId }))
 			});
 
 			return {
@@ -86,7 +87,8 @@ export async function finalizeEventReviewTransaction({
 			hostUserId: eventSession.hostUserId,
 			hostDiscordUserId: eventSession.hostUser.discordUserId,
 			hostMeritTypeId: centurionHostMeritType.id,
-			hostMeritAmount: centurionHostMeritType.meritAmount
+			hostMeritAmount: centurionHostMeritType.meritAmount,
+			additionalHosts: eventSession.hosts.map((host) => ({ userId: host.userId, discordUserId: host.user.discordUserId }))
 		});
 
 		return {

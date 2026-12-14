@@ -86,6 +86,17 @@ Active or draft events can also track more than one voice channel. The add-voice
 - synchronize tracking summary presentation
 - post timeline or announcement messages where appropriate
 
+### Additional Hosts
+
+`/event add_host` adds another host to a draft or active event. It takes the event and the member to add. The member must hold a staff role, a Lancerius role, or the Centurion or Optio role; anyone else gets an error and nothing is stored. The workflow:
+
+- verifies the session is a draft or active event, and checks that again inside the insert transaction so an event that just ended cannot gain a host
+- stores one `EventHost` row per added member; the original host stays on the event row, and adding the original host or the same member twice is reported as already a host
+- logs the new host in the event thread without pinging anyone
+- counts every host, original plus additional, and from four total hosts also pings the Security role in the event thread
+
+There is no cap on hosts, and the Security ping repeats for each host added after the fourth. If the ping cannot be delivered, the reply tells the caller and an error is logged, so a flag is never lost silently.
+
 ### Manual Event Ping
 
 After activation, both stored tracking summaries show **End Event** and **Event
@@ -175,7 +186,7 @@ Review presentation is paginated and includes:
 
 Finalization is the point where tracking turns into final business outcomes. Depending on the chosen mode, finalization may:
 
-- award merits to approved participants
+- award merits to approved participants, and the host merit to every host (the original host and each additional host, once each)
 - update event session final state
 - synchronize nicknames for awarded users
 - synchronize tracking or review presentation

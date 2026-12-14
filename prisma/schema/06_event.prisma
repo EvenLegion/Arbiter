@@ -56,6 +56,7 @@ model Event {
   reviewFinalizedByUser User?                @relation("EventSessionFinalizedByUser", fields: [reviewFinalizedByUserId], references: [id], onDelete: SetNull)
   eventTier             EventTier            @relation(fields: [eventTierId], references: [id], onDelete: Restrict)
   channels              EventChannel[]
+  hosts                 EventHost[]
   eventMessages         EventMessage[]
   participantStats      EventParticipantStat[]
   reviewDecisions       EventReviewDecision[]
@@ -84,6 +85,25 @@ model EventChannel {
   @@index([eventSessionId])
   @@index([eventSessionId, kind])
   @@index([channelId])
+}
+
+/// Additional hosts added with /event add_host. The original host stays in Event.hostUserId.
+/// Every host, original or additional, gets the host merit when the event is finalized with merits.
+model EventHost {
+  id             Int      @id @default(autoincrement())
+  eventSessionId Int
+  userId         String
+  /// Who ran /event add_host. Cleared if that user is purged, so purging them never removes a host's credit.
+  addedByUserId  String?
+  createdAt      DateTime @default(now())
+
+  eventSession Event @relation(fields: [eventSessionId], references: [id], onDelete: Cascade)
+  user         User  @relation("EventHostUser", fields: [userId], references: [id], onDelete: Cascade)
+  addedByUser  User? @relation("EventHostAddedByUser", fields: [addedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([eventSessionId, userId])
+  @@index([userId])
+  @@index([addedByUserId])
 }
 
 model EventParticipantStat {

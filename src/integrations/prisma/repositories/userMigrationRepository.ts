@@ -142,7 +142,21 @@ export async function migrateUsersByDiscordUserId({ oldDiscordUserId, newDiscord
 		counts.reviewedNameChangesMigrated = reviewedNameChanges.count;
 		counts.meritsReceivedMigrated = meritsReceived.count;
 		counts.meritsAwardedMigrated = meritsAwarded.count;
-		counts.hostedEventsMigrated = hostedEvents.count;
+		await tx.eventHost.updateMany({
+			where: {
+				addedByUserId: oldUser.id
+			},
+			data: {
+				addedByUserId: newUser.id
+			}
+		});
+		const reassignedEventHosts = await reassignEventHosts(tx, {
+			oldUserId: oldUser.id,
+			newUserId: newUser.id
+		});
+
+		// "Hosted" counts events the user hosts as the original host or as an additional host.
+		counts.hostedEventsMigrated = hostedEvents.count + reassignedEventHosts;
 		counts.finalizedEventsMigrated = finalizedEvents.count;
 		counts.eventChannelsMigrated = eventChannels.count;
 
@@ -396,11 +410,18 @@ async function getUserReferenceCounts(tx: Prisma.TransactionClient, userId: stri
 			awardedByUserId: userId
 		}
 	});
-	const hostedEvents = await tx.event.count({
+	const hostedEventsAsOriginalHost = await tx.event.count({
 		where: {
 			hostUserId: userId
 		}
 	});
+	const hostedEventsAsAdditionalHost = await tx.eventHost.count({
+		where: {
+			userId
+		}
+	});
+	// "Hosted" counts events the user hosts as the original host or as an additional host.
+	const hostedEvents = hostedEventsAsOriginalHost + hostedEventsAsAdditionalHost;
 	const finalizedEvents = await tx.event.count({
 		where: {
 			reviewFinalizedByUserId: userId
@@ -440,3 +461,57 @@ export const userMigrationRepository = {
 	migrateByDiscordUserId: migrateUsersByDiscordUserId,
 	purgeByDiscordUserId: purgeUserByDiscordUserId
 };
+
+/**
+ * Moves additional-host rows from the old user to the new one. When the new user already hosts the same
+ * event (as the original host or an additional host) the old row is dropped, since the new user keeps
+ * their host credit either way. Returns how many rows were moved.
+ */
+async function reassignEventHosts(tx: Prisma.TransactionClient, { oldUserId, newUserId }: { oldUserId: string; newUserId: string }) {
+	const oldRows = await tx.eventHost.findMany({
+		where: {
+			userId: oldUserId
+		},
+		select: {
+			id: true,
+			eventSessionId: true,
+			eventSession: {
+				select: {
+					hostUserId: true
+				}
+			}
+		}
+	});
+
+	let reassigned = 0;
+	for (const row of oldRows) {
+		const alreadyHostsEvent =
+			row.eventSession.hostUserId === newUserId ||
+			(await tx.eventHost.count({
+				where: {
+					eventSessionId: row.eventSessionId,
+					userId: newUserId
+				}
+			})) > 0;
+		if (alreadyHostsEvent) {
+			await tx.eventHost.delete({
+				where: {
+					id: row.id
+				}
+			});
+			continue;
+		}
+
+		await tx.eventHost.update({
+			where: {
+				id: row.id
+			},
+			data: {
+				userId: newUserId
+			}
+		});
+		reassigned += 1;
+	}
+
+	return reassigned;
+}

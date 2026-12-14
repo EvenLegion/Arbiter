@@ -1,0 +1,29 @@
+{
+	"schemaVersion": 2,
+	"branch": "feat/event-add-host",
+	"baseRef": "origin/dev",
+	"mergeBase": "26a28b4fbf242b7be2a316f4300abd489d5e59bf",
+	"headRef": "c81ae76670b39eb549d1274bb48618a3b2b1e6df",
+	"generatedAt": "2026-12-14T06:32:51.397Z",
+	"bump": "minor",
+	"targetVersion": "3.9.0",
+	"contributionSummary": "Adds the EventHost table and /event add_host, awards the host merit to every host at finalization, and pings Security at four or more total hosts. Staff user migrate and purge handle the new table. Requires the new migration at deploy.",
+	"publicNote": {
+		"mode": "standalone",
+		"description": "Event hosts can now add another host to an event with /event add_host. The new host can be staff, Lancerius, Centurion or Optio, every host earns the host merit when the event is finalized, and Security is alerted when an event has four or more hosts.",
+		"section": "Features"
+	},
+	"commits": [
+		{
+			"sha": "c81ae76670b39eb549d1274bb48618a3b2b1e6df",
+			"subject": "feat(event): add /event add_host for additional event hosts",
+			"committedAt": "2026-12-14T01:32:32-05:00",
+			"committedAtMs": 1797229952000,
+			"type": "feat",
+			"scope": "event",
+			"description": "add /event add_host for additional event hosts",
+			"breaking": false,
+			"section": "Features"
+		}
+	]
+}
